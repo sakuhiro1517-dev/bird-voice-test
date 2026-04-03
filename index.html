@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AVIAN AUDIO LAB — 鳥類音声前処理ツール</title>
+  <link rel="stylesheet" href="style.css" />
+  <!-- WaveSurfer.js -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/wavesurfer.js/7.8.12/wavesurfer.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/wavesurfer.js/7.8.12/plugins/spectrogram.min.js"></script>
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Crimson+Pro:ital,wght@0,300;0,400;1,300&display=swap" rel="stylesheet" />
+</head>
+<body>
+
+<!-- ═══════════════════════════════ HEADER ═══════════════════════════════ -->
+<header class="site-header">
+  <div class="header-inner">
+    <div class="header-brand">
+      <svg class="brand-icon" viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <path d="M8 28 Q14 12 22 16 Q28 8 34 20" stroke="var(--accent)" stroke-width="1.5" fill="none" stroke-linecap="round"/>
+        <path d="M22 16 L30 10 L28 18" stroke="var(--accent)" stroke-width="1.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+        <circle cx="23" cy="15" r="1.5" fill="var(--accent)"/>
+        <line x1="4" y1="32" x2="36" y2="32" stroke="var(--fg-dim)" stroke-width="0.5"/>
+        <line x1="4" y1="20" x2="7" y2="20" stroke="var(--fg-dim)" stroke-width="0.5"/>
+        <line x1="4" y1="24" x2="7" y2="24" stroke="var(--fg-dim)" stroke-width="0.5"/>
+        <line x1="4" y1="28" x2="7" y2="28" stroke="var(--fg-dim)" stroke-width="0.5"/>
+      </svg>
+      <div>
+        <div class="brand-title">AVIAN AUDIO LAB</div>
+        <div class="brand-subtitle">鳥類音声前処理システム v1.0</div>
+      </div>
+    </div>
+    <div class="header-status">
+      <div class="status-dot" id="statusDot"></div>
+      <span class="status-text" id="statusText">初期化中...</span>
+    </div>
+  </div>
+</header>
+
+<!-- ═══════════════════════════════ MAIN ═════════════════════════════════ -->
+<main class="app-main">
+
+  <!-- ── STEP 1: DROP ZONE ── -->
+  <section class="panel" id="panelDrop">
+    <div class="panel-header">
+      <span class="step-num">01</span>
+      <h2>音声ファイルの読み込み</h2>
+    </div>
+    <div class="drop-zone" id="dropZone">
+      <div class="drop-inner">
+        <svg class="drop-icon" viewBox="0 0 64 64" fill="none">
+          <rect x="8" y="16" width="48" height="36" rx="2" stroke="currentColor" stroke-width="1.5"/>
+          <path d="M32 28 L32 44 M24 36 L32 28 L40 36" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+          <path d="M20 16 L20 10 L44 10 L44 16" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/>
+          <rect x="26" y="6" width="12" height="4" rx="1" fill="none" stroke="currentColor" stroke-width="1"/>
+        </svg>
+        <p class="drop-label">WAV / MP3 ファイルをドロップ</p>
+        <p class="drop-sub">または <label class="file-link" for="fileInput">クリックして選択</label></p>
+        <input type="file" id="fileInput" accept=".wav,.mp3,audio/wav,audio/mpeg" multiple />
+      </div>
+    </div>
+    <div class="file-list" id="fileList"></div>
+  </section>
+
+  <!-- ── STEP 2: FILTER SETTINGS ── -->
+  <section class="panel" id="panelFilter">
+    <div class="panel-header">
+      <span class="step-num">02</span>
+      <h2>ノイズフィルタ設定</h2>
+    </div>
+    <div class="filter-grid">
+      <div class="filter-block">
+        <label class="param-label">ハイパスフィルタ（低域カット）</label>
+        <div class="slider-row">
+          <input type="range" id="hpfFreq" min="500" max="4000" value="1000" step="50" class="slider" />
+          <output class="slider-val" id="hpfFreqVal">1000 Hz</output>
+        </div>
+        <p class="param-note">1000Hz以下の環境ノイズ（風・機械音）をカット。鳥の鳴き声帯域（1–10kHz）を強調します。</p>
+      </div>
+      <div class="filter-block">
+        <label class="param-label">ローパスフィルタ（高域カット）</label>
+        <div class="slider-row">
+          <input type="range" id="lpfFreq" min="5000" max="22000" value="12000" step="500" class="slider" />
+          <output class="slider-val" id="lpfFreqVal">12000 Hz</output>
+        </div>
+        <p class="param-note">超高域ノイズを除去。大半の鳥類鳴き声は10kHz以下に集中します。</p>
+      </div>
+      <div class="filter-block">
+        <label class="param-label">フィルタ適用強度（Q値）</label>
+        <div class="slider-row">
+          <input type="range" id="filterQ" min="0.1" max="5" value="0.7" step="0.1" class="slider" />
+          <output class="slider-val" id="filterQVal">0.7</output>
+        </div>
+        <p class="param-note">値を大きくするとカットオフ周波数付近がより急峻に減衰します。</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ── STEP 3: SEGMENTATION ── -->
+  <section class="panel" id="panelSeg">
+    <div class="panel-header">
+      <span class="step-num">03</span>
+      <h2>自動セグメント分割</h2>
+    </div>
+    <div class="filter-grid">
+      <div class="filter-block">
+        <label class="param-label">無音閾値（dBFS）</label>
+        <div class="slider-row">
+          <input type="range" id="silenceThresh" min="-70" max="-20" value="-40" step="1" class="slider" />
+          <output class="slider-val" id="silenceThreshVal">-40 dBFS</output>
+        </div>
+        <p class="param-note">この値より小さい音量区間を「無音」とみなして除去します。</p>
+      </div>
+      <div class="filter-block">
+        <label class="param-label">最小セグメント長（秒）</label>
+        <div class="slider-row">
+          <input type="range" id="minSegLen" min="1" max="10" value="3" step="0.5" class="slider" />
+          <output class="slider-val" id="minSegLenVal">3.0 s</output>
+        </div>
+        <p class="param-note">これより短いセグメントは除外します（ノイズパルスの排除）。</p>
+      </div>
+      <div class="filter-block">
+        <label class="param-label">最大セグメント長（秒）</label>
+        <div class="slider-row">
+          <input type="range" id="maxSegLen" min="5" max="30" value="10" step="1" class="slider" />
+          <output class="slider-val" id="maxSegLenVal">10 s</output>
+        </div>
+        <p class="param-note">超えた場合はこの長さで強制分割します。</p>
+      </div>
+      <div class="filter-block">
+        <label class="param-label">無音マージン（秒）</label>
+        <div class="slider-row">
+          <input type="range" id="silenceMargin" min="0" max="2" value="0.5" step="0.1" class="slider" />
+          <output class="slider-val" id="silenceMarginVal">0.5 s</output>
+        </div>
+        <p class="param-note">検出した音声区間の前後に付加するパディング時間。</p>
+      </div>
+    </div>
+    <div class="action-row">
+      <button class="btn btn-primary" id="btnProcess" disabled>
+        <span class="btn-icon">▶</span>
+        フィルタ適用 ＆ セグメント抽出
+      </button>
+    </div>
+  </section>
+
+  <!-- ── PROCESSING LOG ── -->
+  <section class="panel panel-log" id="panelLog" style="display:none">
+    <div class="panel-header">
+      <span class="step-num">⚙</span>
+      <h2>処理ログ</h2>
+    </div>
+    <div class="log-box" id="logBox"></div>
+    <div class="progress-wrap">
+      <div class="progress-bar" id="progressBar" style="width:0%"></div>
+    </div>
+  </section>
+
+  <!-- ── STEP 4: RESULTS ── -->
+  <section class="panel" id="panelResults" style="display:none">
+    <div class="panel-header">
+      <span class="step-num">04</span>
+      <h2>解析結果 &amp; 可視化</h2>
+      <div class="result-actions">
+        <button class="btn btn-outline" id="btnSaveAllPNG">📷 スペクトログラム一括保存</button>
+        <button class="btn btn-outline" id="btnSaveAllWAV">💾 全WAV一括保存</button>
+      </div>
+    </div>
+    <div class="results-summary" id="resultsSummary"></div>
+    <div class="segments-grid" id="segmentsGrid"></div>
+  </section>
+
+</main>
+
+<!-- ═══════════════════════════ SEGMENT CARD TEMPLATE ═══════════════════ -->
+<template id="segmentCardTemplate">
+  <div class="seg-card">
+    <div class="seg-header">
+      <div class="seg-meta">
+        <span class="seg-filename"></span>
+        <span class="seg-duration"></span>
+      </div>
+      <div class="seg-actions">
+        <button class="btn-icon-sm btn-play" title="再生/停止">▶</button>
+        <button class="btn-icon-sm btn-png" title="PNG保存">🖼</button>
+        <button class="btn-icon-sm btn-wav" title="WAV保存">💾</button>
+      </div>
+    </div>
+    <div class="seg-wave-container">
+      <div class="seg-waveform"></div>
+      <div class="seg-spectrogram"></div>
+    </div>
+    <div class="seg-labels">
+      <span class="seg-label-wave">波形</span>
+      <span class="seg-label-spec">スペクトログラム</span>
+    </div>
+  </div>
+</template>
+
+<footer class="site-footer">
+  <span>AVIAN AUDIO LAB — ブラウザ完結型処理（データの外部送信なし）</span>
+  <span>Web Audio API + WaveSurfer.js + ffmpeg.wasm</span>
+</footer>
+
+<script src="script.js"></script>
+</body>
+</html>
